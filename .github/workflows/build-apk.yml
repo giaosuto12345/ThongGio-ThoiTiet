@@ -1,0 +1,62 @@
+name: Build ThongGioThoiTiet (Master + Guest QR)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-both-apks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Master APK (Admin - Co QR) & Guest APK (Khach - Khong QR)
+        run: |
+          gradle assembleMasterDebug assembleGuestDebug -PGITHUB_REPO="${{ github.repository }}" -PROLLING_SALT="${{ secrets.APP_SECRET }}" --no-daemon --stacktrace
+
+      - name: Package APKs
+        run: |
+          mkdir -p release-out/master release-out/guest
+          cp app/build/outputs/apk/master/debug/app-master-debug.apk release-out/master/ThongGioThoiTiet-BAN-GOC-Admin.apk
+          cp app/build/outputs/apk/guest/debug/app-guest-debug.apk release-out/guest/ThongGioThoiTiet-CaiDat.apk
+          ls -lh release-out/master release-out/guest
+
+      - name: Upload Master APK (Private Actions Artifact - Chi chu kho tai duoc)
+        uses: actions/upload-artifact@v4
+        with:
+          name: 1-BAN-GOC-MayChu-CoQR
+          path: release-out/master/ThongGioThoiTiet-BAN-GOC-Admin.apk
+          retention-days: 90
+
+      - name: Upload Guest APK Backup Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: 2-BAN-KHACH-CaiQuaQR
+          path: release-out/guest/ThongGioThoiTiet-CaiDat.apk
+          retention-days: 90
+
+      - name: Publish Guest APK to GitHub Release (Fixed QR Link)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v-latest >/dev/null 2>&1; then
+            gh release upload v-latest release-out/guest/ThongGioThoiTiet-CaiDat.apk --clobber
+          else
+            gh release create v-latest release-out/guest/ThongGioThoiTiet-CaiDat.apk               --title "Thông Gió & Thời Tiết v2.0 (Bản Cài Qua QR)"               --notes "Bản cài đặt Android dành cho máy quét mã QR (không có tính năng xuất QR, yêu cầu mã kích hoạt 6 số từ máy gốc)."               --latest
+          fi
