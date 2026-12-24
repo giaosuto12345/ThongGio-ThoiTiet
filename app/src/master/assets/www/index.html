@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#EEF2F8" />
+  <title>Quản Lý Tài v5.7</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <!-- Offline Bundled Vendor Libraries (Downloaded into APK during GitHub Actions build) -->
+  <script src="./vendor/xlsx.full.min.js" defer></script>
+  <script src="./vendor/chart.umd.min.js" defer></script>
+  <script src="./vendor/chartjs-plugin-datalabels.min.js" defer></script>
+  <script src="./vendor/html2canvas.min.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+
+  <!-- ==================== MASTER LOCK SCREEN (ANDROID BIOMETRIC + PIN) ==================== -->
+  <div id="master-lock-screen" class="hidden">
+    <div class="lock-box">
+      <div class="lock-icon">🛡️</div>
+      <h2 class="lock-title">QUẢN LÝ TÀI</h2>
+      <p class="lock-desc">Xác thực sinh trắc học hoặc nhập mã PIN để mở khóa ứng dụng.</p>
+      <button id="btn-biometric-unlock" class="btn-pill sm hidden" type="button" style="margin-bottom:12px;">
+        👆 Mở khóa Vân tay / Khuôn mặt
+      </button>
+      <input id="master-pin-input" class="pin-input" type="password" inputmode="numeric" maxlength="10" placeholder="••••••••" autocomplete="off" />
+      <div id="master-lock-err" class="lock-err"></div>
+      <button id="btn-pin-unlock" class="btn-pill blue sm" type="button">XÁC NHẬN MẬT KHẨU</button>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN FLEX VIEWPORT SHELL ==================== -->
+  <div id="app-shell">
+
+    <header class="top-header">
+      <div class="top-header-inner">
+        <div class="hdr-left">
+          <span id="hdr-main-title" class="hdr-title">Quản Lý <span>Tài</span></span>
+          <span class="master-pill">v5.7</span>
+        </div>
+        <div class="hdr-actions">
+          <button id="btn-toggle-theme" class="hdr-btn icon-only" type="button" title="Sáng / Tối">☾</button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-scroll" class="main-scroll">
+      <div class="main-inner">
+
+        <!-- ==================== TAB 0: TRANG CHỦ (HOME) ==================== -->
+        <section id="tab-home" class="tab-content active">
+          <div class="home-hero-card">
+            <div class="home-hero-left">
+              <div class="home-hero-sub" id="home-date-lbl">Hôm nay</div>
+              <div class="home-hero-title">Quản Lý Tài</div>
+              <div class="home-hero-weather" id="home-weather-mini">📍 Vân Nham · Chạm để xem thời tiết</div>
+            </div>
+          </div>
+          <div class="home-quick-strip">
+            <button id="home-quick-vent" class="home-quick-pill" type="button">
+              <div class="home-quick-lbl">💨 Thông gió nhanh</div>
+              <div id="home-quick-vent-val" class="home-quick-val">Chạm để tính ngay</div>
+            </button>
+            <button id="home-quick-sched" class="home-quick-pill" type="button">
+              <div class="home-quick-lbl">⏰ Lịch hôm nay</div>
+              <div id="home-quick-sched-val" class="home-quick-val">Đã sẵn sàng</div>
+            </button>
+          </div>
+          <div class="grid-3" id="dashboard-grid"></div>
+        </section>
+
+        <!-- ==================== TAB 1: THÔNG GIÓ ==================== -->
+        <section id="tab-thong-gio" class="tab-content">
+          <div class="vent-top-strip">
+            <button id="btn-vent-loc-link" class="loc-quick-link" type="button">
+              📍 <strong id="vent-loc-name">Vân Nham</strong>
+            </button>
+            <button id="btn-pull-outside" class="pull-top-chip" type="button">🌤️ Lấy ngoài nhà</button>
+          </div>
+
+          <div class="grid-2">
+            <div class="card indoor-card">
+              <div class="card-head-centered"><span class="card-dot indoor"></span><div class="card-title indoor">TRONG NHÀ</div></div>
+              <label class="field-label" for="nt">Nhiệt độ (°C)</label>
+              <input id="nt" class="ios-input" type="text" inputmode="decimal" enterkeyhint="next" value="22" />
+              <label class="field-label" for="dt">Độ ẩm (%)</label>
+              <input id="dt" class="ios-input" type="text" inputmode="decimal" enterkeyhint="next" value="73" />
+            </div>
+            <div class="card outdoor-card">
+              <div class="card-head-centered"><span class="card-dot outdoor"></span><div class="card-title outdoor">NGOÀI NHÀ</div></div>
+              <label class="field-label" for="nn">Nhiệt độ (°C)</label>
+              <input id="nn" class="ios-input" type="text" inputmode="decimal" enterkeyhint="next" value="28" />
+              <label class="field-label" for="dn">Độ ẩm (%)</label>
+              <input id="dn" class="ios-input" type="text" inputmode="decimal" enterkeyhint="done" value="75" />
+            </div>
+          </div>
+
+          <button id="btnTinh" class="btn-pill" type="button" style="margin-bottom:12px;">TÍNH TOÁN</button>
+
+          <div id="ketqua" class="card hidden">
+            <div class="result-head-row">
+              <div class="result-title">KẾT QUẢ THÔNG GIÓ</div>
+              <span id="vent-stale-pill" class="stale-pill hidden">Số đã đổi · bấm Tính toán</span>
+            </div>
+            <div class="result-grid">
+              <div class="result-box" id="res-box-in">
+                <div class="result-box-head indoor">Trong nhà</div>
+                <p>Độ ẩm tuyệt đối (g/m³)</p>
+                <div id="daTrong" class="value">--</div>
+                <p>Điểm sương (°C)</p>
+                <div id="ndTrong" class="value">--</div>
+              </div>
+              <div class="result-box" id="res-box-out">
+                <div class="result-box-head outdoor">Ngoài nhà</div>
+                <p>Độ ẩm tuyệt đối (g/m³)</p>
+                <div id="daNgoai" class="value">--</div>
+                <p>Điểm sương (°C)</p>
+                <div id="ndNgoai" class="value">--</div>
+              </div>
+            </div>
+            <div id="final" class="final"></div>
+            <div id="vent-rule-chips" class="rule-chips"></div>
+            <div id="vent-delta-line" class="delta-line"></div>
+
+            <div id="vent-best-hours-bar" class="best-hours-bar hidden">
+              <span id="vent-best-hours-text"></span>
+              <span id="vent-best-hours-arrow">▾</span>
+            </div>
+            <div id="vent-24h-inline" class="hour-strip-wrap hidden" style="margin-top:8px; padding-top:8px;">
+              <div id="vent-24h-strip" class="hour-strip"></div>
+            </div>
+            <div id="vent-clamp-warn" class="clamp-warn hidden"></div>
+            <button id="btn-copy-vent-result" class="btn-pill soft sm" type="button" style="margin-top:10px;">📋 Chép kết quả thông gió</button>
+          </div>
+
+          <div class="history-bar">
+            <button id="btn-toggle-history" class="history-toggle-btn" type="button">🕒 Lịch sử (<span id="hist-count">0</span>)</button>
+            <button id="btn-clear-history" class="adv-toggle-link hidden" type="button">Xóa lịch sử</button>
+          </div>
+          <div id="history-card" class="card hidden" style="padding:6px 13px;"></div>
+        </section>
+
+        <!-- ==================== TAB 2: CHIA GIỜ ==================== -->
+        <section id="tab-chia-gio" class="tab-content">
+          <div class="card">
+            <div class="card-title" style="color:var(--primary); text-align:center; margin-bottom:10px;">THỜI GIAN LÀM VIỆC</div>
+            <div class="cg-sub-bar">
+              <button id="btn-cg-history" class="cg-sub-btn" type="button">🕒 Lịch sử 30 ngày</button>
+              <button id="btn-cg-info" class="cg-sub-btn" type="button">ℹ️ Hướng dẫn</button>
+            </div>
+
+            <div id="view-lich-su" class="mo-ta-box hidden" style="border-left-color:var(--primary); margin-bottom:10px;">
+              <div style="font-weight:800; color:var(--primary); margin-bottom:8px; text-align:center;">🕒 LỊCH SỬ 30 NGÀY</div>
+              <div id="danh-sach-lich-su" style="display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto;"></div>
+            </div>
+
+            <div id="view-summary" class="summary-box">
+              <div style="position:absolute; right:10px; top:10px; color:var(--primary); font-weight:800; font-size:12px; background:var(--bg-card); padding:4px 8px; border-radius:8px; border:1px solid var(--border);">✏️ Sửa</div>
+              <div class="summary-line"><strong>Sáng:</strong> <span id="sum-sang" class="sum-val">06:45 - 11:15</span></div>
+              <div class="summary-line"><strong>Chiều:</strong> <span id="sum-chieu" class="sum-val">13:15 - 16:45</span></div>
+              <div class="summary-line"><strong>Số nhà:</strong> <span id="sum-nha" class="sum-val">3 Nhà</span></div>
+            </div>
+
+            <div id="view-edit" class="hidden" style="padding-top:4px;">
+              <label class="field-label">Ca Sáng (Vào - Ra)</label>
+              <div class="time-flex">
+                <input type="time" id="sang-vao" class="ios-input" value="06:45" />
+                <span>–</span>
+                <input type="time" id="sang-ra" class="ios-input" value="11:15" />
+              </div>
+              <label class="field-label">Ca Chiều (Vào - Ra)</label>
+              <div class="time-flex">
+                <input type="time" id="chieu-vao" class="ios-input" value="13:15" />
+                <span>–</span>
+                <input type="time" id="chieu-ra" class="ios-input" value="16:45" />
+              </div>
+              <label class="field-label" for="so-nha">Số lượng nhà</label>
+              <select id="so-nha" class="ios-select dropdown">
+                <option value="1">1 Nhà</option><option value="2">2 Nhà</option><option value="3" selected>3 Nhà</option>
+                <option value="4">4 Nhà</option><option value="5">5 Nhà</option><option value="6">6 Nhà</option>
+              </select>
+              <button id="btn-luu-khung-sua" class="btn-pill blue sm" type="button" style="margin-top:10px;">XONG</button>
+            </div>
+
+            <div id="mo-ta-content" class="mo-ta-box hidden">
+              <strong>1. Tự động chia lịch:</strong> Nhập mốc giờ và số nhà, app chia khoảng cách ngẫu nhiên 5–10 phút.<br />
+              <strong>2. Tạo lại lịch hôm nay:</strong> Bấm liên tiếp <strong>3 lần</strong> vào nút CHIA LỊCH TỰ ĐỘNG.
+            </div>
+          </div>
+
+          <button id="btn-chia-lich" class="btn-pill" type="button" style="margin-bottom:12px;">CHIA LỊCH TỰ ĐỘNG</button>
+
+          <div id="ket-qua-chia-gio" class="hidden">
+            <div class="card">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+                <div id="title-ra-vao" class="card-title" style="color:var(--primary);">1. LỊCH RA VÀO</div>
+                <div style="display:flex; gap:5px;">
+                  <button id="btn-copy-schedule" class="hdr-btn" type="button">📋 Chép</button>
+                  <button id="btn-cg-fixed" class="hdr-btn" type="button">⚙ Cố định</button>
+                </div>
+              </div>
+
+              <div id="panel-co-dinh" class="mo-ta-box hidden" style="border-left-color:var(--primary); margin-bottom:10px;">
+                <div style="text-align:center; color:var(--primary); font-weight:900; margin-bottom:10px;">CỐ ĐỊNH LỊCH RA VÀO</div>
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:800; font-size:13.5px; margin-bottom:10px;">
+                  <input type="checkbox" id="chk-co-dinh" style="transform:scale(1.25); accent-color:var(--primary);" /> Bật cố định lịch
+                </label>
+                <div id="form-co-dinh-list" class="hidden" style="max-height:38vh; overflow-y:auto;"></div>
+                <button id="btn-luu-co-dinh" class="btn-pill blue sm" type="button" style="margin-top:8px;">LƯU LỊCH CỐ ĐỊNH</button>
+              </div>
+
+              <div id="wrap-bang-ra-vao" class="table-wrap">
+                <table id="bang-ra-vao" class="data-table sched-table">
+                  <colgroup><col style="width:14%"/><col style="width:21.5%"/><col style="width:21.5%"/><col style="width:21.5%"/><col style="width:21.5%"/></colgroup>
+                  <thead><tr><th rowspan="2">Nhà</th><th colspan="2">Sáng</th><th colspan="2">Chiều</th></tr><tr><th>Vào</th><th>Ra</th><th>Vào</th><th>Ra</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div id="title-thong-gio" class="card-title" style="color:var(--primary); text-align:left; margin-bottom:6px;">2. LỊCH THÔNG GIÓ</div>
+              <div class="table-wrap">
+                <table id="bang-thong-gio" class="data-table sched-table">
+                  <colgroup><col style="width:14%"/><col style="width:21.5%"/><col style="width:21.5%"/><col style="width:21.5%"/><col style="width:21.5%"/></colgroup>
+                  <thead><tr><th rowspan="2">Nhà</th><th colspan="2">Sáng</th><th colspan="2">Chiều</th></tr><tr><th>Mốc 1</th><th>Mốc 2</th><th>Mốc 1</th><th>Mốc 2</th></tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 3: TRA CỨU THỜI TIẾT ==================== -->
+        <section id="tab-thoi-tiet" class="tab-content">
+          <div class="card">
+            <div class="card-title-lg">TRA CỨU THỜI TIẾT</div>
+
+            <label class="field-label" for="weather-location-search" style="margin-top:0;">Chọn vị trí:</label>
+            <div style="position:relative;" id="loc-search-box">
+              <input type="text" id="weather-location-search" class="ios-input left-text" placeholder="Nhập tên Xã, Tỉnh... (VD: Vân Nham)" autocomplete="off" />
+              <div id="location-suggestions" class="loc-suggestions hidden"></div>
+            </div>
+
+            <div class="gps-row">
+              <button id="btn-gps-loc" class="gps-link-btn" type="button">📍 Dùng vị trí hiện tại</button>
+              <div id="location-status" class="loc-status-txt">Mặc định: Vân Nham</div>
+            </div>
+
+            <div id="saved-loc-row" class="saved-loc-row hidden">
+              <div id="saved-locs-strip" class="h-strip"></div>
+              <button id="btn-save-loc" class="mini-save-btn hidden" type="button">＋ Lưu</button>
+            </div>
+
+            <label class="field-label" for="weather-source" style="margin-top:10px;">Nguồn dữ liệu:</label>
+            <select id="weather-source" class="ios-select dropdown">
+              <option value="weatherapi" selected>WeatherAPI (Độ chính xác cao)</option>
+              <option value="visualcrossing">Visual Crossing (Chuyên sâu / Lịch sử)</option>
+              <option value="openmeteo">Open-Meteo (Miễn phí / Dự phòng)</option>
+            </select>
+
+            <div class="grid-2" style="margin-top:4px;">
+              <div>
+                <label class="field-label" for="weather-date">Ngày:</label>
+                <select id="weather-date" class="ios-select dropdown"></select>
+              </div>
+              <div>
+                <label class="field-label" for="weather-hour">Giờ:</label>
+                <select id="weather-hour" class="ios-select dropdown"></select>
+              </div>
+            </div>
+
+            <button id="btn-fetch-weather" class="btn-pill blue" type="button" style="margin-top:13px;">LẤY DỮ LIỆU NGAY</button>
+            <div id="weather-loading" class="loading-text hidden">Đang kết nối dữ liệu thời tiết...</div>
+          </div>
+
+          <div id="weather-result" class="weather-res-card hidden">
+            <div class="weather-res-meta">
+              <span id="w-res-loc-time">Vân Nham</span>
+              <span id="w-res-source" style="color:var(--primary);">WeatherAPI</span>
+            </div>
+            <div class="weather-pair">
+              <div class="w-col"><div class="w-label">NHIỆT ĐỘ</div><div id="res-temp" class="w-val temp">--°C</div></div>
+              <div class="w-divider"></div>
+              <div class="w-col"><div class="w-label">ĐỘ ẨM</div><div id="res-hum" class="w-val hum">--%</div></div>
+            </div>
+            <div class="weather-derived-row">
+              <span>ĐATĐ: <strong id="w-der-da">--</strong> g/m³</span>
+              <span>Điểm sương: <strong id="w-der-dew">--°C</strong></span>
+            </div>
+            <button id="btn-push-to-vent" class="btn-pill soft sm" type="button" style="margin-top:11px;">💨 Đưa sang Thông gió &amp; Tính ngay</button>
+            <div id="w-24h-wrap" class="hour-strip-wrap hidden">
+              <div style="font-size:12px; font-weight:700; color:var(--text-sub); text-align:left; margin-bottom:5px;">
+                24 giờ trong ngày (chấm xanh ● = đạt ĐK thông gió theo trong nhà):
+              </div>
+              <div id="w-24h-strip" class="hour-strip"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 4: DANH MỤC EXCEL ==================== -->
+        <section id="tab-danh-muc" class="tab-content">
+          <div class="search-bar-row">
+            <div class="search-input-wrap"><input type="text" id="search-danh-muc" class="ios-input left-text" placeholder="Nhập từ khóa cách nhau dấu cách (VD: a b c)..." /><button id="btn-dm-clear-search" class="search-clear-btn hidden" type="button" title="Xóa tìm kiếm">✕</button></div>
+            <button id="btn-dm-settings" class="circle-act-btn" style="background:var(--warning);" type="button" title="Cài đặt bảng">⚙</button>
+            <button id="btn-dm-upload" class="circle-act-btn" style="background:var(--success);" type="button" title="Nạp file Excel">＋</button>
+            <input type="file" id="excel-upload" class="hidden" accept=".xlsx,.xls,.csv" />
+          </div>
+
+          <div class="dm-mode-row">
+            <div class="dm-mode-group" role="group" aria-label="Kiểu tìm kiếm danh mục">
+              <button id="btn-dm-mode-and" class="dm-mode-btn active" data-dm-mode="and" type="button">🔗 VÀ (đủ a, b, c)</button>
+              <button id="btn-dm-mode-or" class="dm-mode-btn or-mode" data-dm-mode="or" type="button">🔀 HOẶC (có a, b hay c)</button>
+            </div>
+          </div>
+
+          <div id="dm-count-bar" style="font-size:12px; color:var(--text-sub); font-weight:700; margin:0 2px 8px;" class="hidden"></div>
+
+          <div id="panel-cai-dat-danh-muc" class="card hidden" style="border-color:var(--warning-border);">
+            <div class="card-title" style="color:var(--warning); text-align:center; margin-bottom:10px;">CÀI ĐẶT HIỂN THỊ BẢNG</div>
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; font-size:13.5px; font-weight:800;">
+              <span>Cỡ chữ (px):</span>
+              <input type="number" id="set-fontsize" step="0.5" value="14" class="ios-input" style="width:92px; min-height:38px; font-size:16px;" />
+            </div>
+            <div id="danh-sach-cot-cai-dat"></div>
+            <button id="btn-luu-dm-settings" class="btn-pill sm" type="button" style="background:var(--warning); margin-top:10px;">LƯU VÀ ÁP DỤNG</button>
+          </div>
+
+          <div class="card" style="padding:0; overflow:hidden;">
+            <div class="table-wrap" style="max-height:66vh; overflow-y:auto; margin-top:0; border:none;">
+              <table id="bang-danh-muc" class="data-table">
+                <thead><tr id="dm-header"><th>DỮ LIỆU DANH MỤC</th></tr></thead>
+                <tbody id="dm-body">
+                  <tr><td style="color:var(--text-sub); padding:28px; text-align:center;">Chưa có dữ liệu.<br /><br />Bấm nút <strong>＋</strong> để tải file Excel (.xlsx / .xls / .csv).</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <button id="btn-dm-load-more" class="btn-pill soft sm hidden" type="button" style="margin-top:4px;">Xem thêm dòng...</button>
+        </section>
+
+        <!-- ==================== TAB 5: TÀI CHÍNH ==================== -->
+        <section id="tab-tai-chinh" class="tab-content">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
+            <div style="font-size:17.5px; font-weight:900; color:var(--primary); white-space:nowrap;">TÀI CHÍNH</div>
+            <div style="display:flex; gap:7px;">
+              <button id="btn-fin-add" class="hdr-btn" style="background:var(--primary); color:#fff; border-color:var(--primary);" type="button">＋ Nhập</button>
+              <button id="btn-update-finance" class="hdr-btn icon-only" type="button" title="Đồng bộ">🔄</button>
+              <button id="btn-fin-settings" class="hdr-btn icon-only" type="button" title="Cài đặt Tài chính">⚙</button>
+            </div>
+          </div>
+
+          <div class="fin-top-row">
+            <div class="fin-hero">
+              <div class="fin-hero-top">
+                <span class="fin-hero-label">Tổng nợ</span>
+                <button id="btn-toggle-debt" class="fin-eye-btn" type="button">👁️</button>
+              </div>
+              <div id="total-debt-lbl" class="fin-hero-amt">****** ₫</div>
+            </div>
+            <div class="fin-controls-col">
+              <select id="finYearSelect" class="ios-select dropdown"></select>
+              <select id="finMonthSelect" class="ios-select dropdown">
+                <option value="">Cả năm</option>
+                <option value="1">Tháng 1</option><option value="2">Tháng 2</option><option value="3">Tháng 3</option>
+                <option value="4">Tháng 4</option><option value="5">Tháng 5</option><option value="6">Tháng 6</option>
+                <option value="7">Tháng 7</option><option value="8">Tháng 8</option><option value="9">Tháng 9</option>
+                <option value="10">Tháng 10</option><option value="11">Tháng 11</option><option value="12">Tháng 12</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="budget-card" class="card hidden">
+            <div style="display:flex; justify-content:space-between; align-items:flex-end;">
+              <span style="font-size:12px; font-weight:800; color:var(--text-sub);">TỔNG CHI TIÊU</span>
+              <span id="total-expense-lbl" style="font-size:21px; font-weight:900;" class="mono">0K</span>
+            </div>
+            <div class="progress-bg"><div id="budget-progress-bar" class="progress-fill" style="width:0%;"></div></div>
+            <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:700; color:var(--text-sub);">
+              <span id="budget-status-lbl">Dự chi: 0K</span>
+              <span id="budget-left-lbl">Còn lại: 0K</span>
+            </div>
+          </div>
+
+          <div class="fin-exp-grid">
+            <div id="card-fin-cn" class="fin-exp-card"><div class="fin-exp-title">CÁ NHÂN</div><div id="val-cn" class="fin-exp-val">0K</div></div>
+            <div id="card-fin-cc" class="fin-exp-card"><div class="fin-exp-title cc">CHI CHUNG</div><div id="val-cc" class="fin-exp-val">0K</div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title" style="color:var(--warning); text-align:center; margin-bottom:10px;">CƠ CẤU CHI CÁ NHÂN</div>
+            <div id="fin-chart-empty" class="fin-chart-empty hidden">Chưa có khoản chi cá nhân trong kỳ này.</div>
+            <div id="fin-chart-wrap" style="height:270px; width:100%; position:relative;"><canvas id="expenseChart"></canvas></div>
+          </div>
+
+          <div style="margin-bottom:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:9px; padding:0 2px;">
+              <div class="card-title" style="color:var(--primary);">SỔ CÔNG NỢ</div>
+              <button id="btn-multi-invoice" class="hdr-btn qr-btn" type="button">📄 Xuất nhiều</button>
+            </div>
+            <div id="debt-hidden-msg" class="card" style="text-align:center; color:var(--text-sub); font-weight:700; padding:16px;">Đang ẩn 🔒 (bấm 👁️ để hiện)</div>
+            <div id="debt-list-container" class="hidden"></div>
+          </div>
+
+          <div>
+            <div class="card-title" style="color:var(--text-sub); margin-bottom:9px; padding:0 2px;">GIAO DỊCH GẦN ĐÂY</div>
+            <div id="recent-tx-container"></div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 6: CÀI ĐẶT ==================== -->
+        <section id="tab-cai-dat" class="tab-content">
+          <div class="card">
+            <div class="card-title" style="color:var(--primary); text-align:center; margin-bottom:6px;">📱 XUẤT QR &amp; QUẢN LÝ THIẾT BỊ</div>
+            <p style="font-size:12px; color:var(--text-sub); text-align:center; margin:0 0 11px; line-height:1.4;">
+              Cấp app <strong>Thông gió</strong> (chỉ Thông gió &amp; Thời tiết) và theo dõi, khóa/mở thiết bị khách.
+            </p>
+            <div class="qr-settings-launcher">
+              <button id="btn-set-open-qr1" class="cg-sub-btn" type="button">⚡ QR 1 lần</button>
+              <button id="btn-set-open-qrm" class="cg-sub-btn" type="button">♾️ Nhiều lần</button>
+              <button id="btn-set-open-dev" class="cg-sub-btn" type="button">📱 Thiết bị</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title" style="color:var(--primary); text-align:center; margin-bottom:10px;">BẢO MẬT &amp; KHÓA APP</div>
+            <label style="display:flex; align-items:center; gap:10px; font-size:14px; font-weight:700; margin-bottom:10px; cursor:pointer;">
+              <input type="checkbox" id="chk-app-lock" style="transform:scale(1.3); accent-color:var(--primary);" /> Bật khóa ứng dụng khi mở
+            </label>
+            <label style="display:flex; align-items:center; gap:10px; font-size:14px; font-weight:700; margin-bottom:12px; cursor:pointer;">
+              <input type="checkbox" id="chk-app-bio" style="transform:scale(1.3); accent-color:var(--primary);" /> Tự bật Vân tay / Khuôn mặt Android
+            </label>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
+              <span style="font-size:13.5px; font-weight:800;">Mã PIN (≥4 số):</span>
+              <input type="text" id="set-app-password" class="ios-input" maxlength="10" inputmode="numeric" style="width:140px; min-height:40px; font-size:16px;" />
+            </div>
+            <button id="btn-save-security" class="btn-pill blue sm" type="button">LƯU BẢO MẬT</button>
+          </div>
+
+          <div class="card">
+            <div class="card-title" style="color:var(--primary); text-align:center; margin-bottom:8px;">🔄 CẬP NHẬT BẰNG FILE .APK</div>
+            <div class="update-apk-box">
+              <div class="update-apk-meta">
+                <span id="app-build-info-lbl" class="mono">Quản Lý Tài v5.7.0 · Build 14</span>
+                <span class="hist-badge ok">Khóa ký cố định</span>
+              </div>
+              <p style="font-size:12.5px; color:var(--text-sub); margin:0 0 10px; line-height:1.45;">
+                Chọn file <strong>QuanLyTai-...-BAN-GOC.apk</strong> mới tải về để <strong>cập nhật đè trực tiếp</strong> — không cần gỡ app, giữ nguyên 100% dữ liệu.
+              </p>
+              <button id="btn-pick-apk-update" class="btn-pill blue sm" type="button">📦 Chọn file .apk cập nhật ngay</button>
+              <div id="apk-update-status" class="update-apk-status hidden"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title" style="color:#8B5CF6; text-align:center; margin-bottom:8px;">📦 SAO LƯU &amp; KHÔI PHỤC JSON</div>
+            <p style="font-size:12.5px; color:var(--text-sub); text-align:center; margin:0 0 11px;">Lưu hoặc chia sẻ toàn bộ Chia giờ, Danh mục Excel, Cài đặt &amp; API.</p>
+            <div style="display:flex; gap:8px; margin-bottom:8px;">
+              <button id="btn-export-json" class="btn-pill sm" style="background:#7C3AED; box-shadow:none; flex:1;" type="button">💾 Lưu Downloads</button>
+              <button id="btn-share-json" class="btn-pill soft sm" style="flex:1;" type="button">📤 Chia sẻ JSON</button>
+            </div>
+            <button id="btn-import-json" class="btn-pill soft sm" type="button">📂 Khôi phục từ file sao lưu (.json)</button>
+            <input type="file" id="import-json-file" class="hidden" accept=".json" />
+          </div>
+
+          <div class="card">
+            <div class="card-title" style="color:var(--primary); text-align:center; margin-bottom:10px;">SẮP XẾP MENU TAB</div>
+            <div id="sort-tab-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title" style="color:var(--primary); text-align:center; margin-bottom:8px;">THỜI TIẾT &amp; VỊ TRÍ ĐÃ LƯU</div>
+            <label class="field-label" for="set-wapi-key" style="margin-top:0;">WeatherAPI Key (tùy chọn):</label>
+            <input id="set-wapi-key" class="ios-input left-text" type="text" placeholder="Để trống dùng key mặc định" />
+            <label class="field-label" for="set-vc-key">Visual Crossing Key (tùy chọn):</label>
+            <input id="set-vc-key" class="ios-input left-text" type="text" placeholder="Để trống dùng key mặc định" />
+            <button id="btn-save-wkeys" class="btn-pill soft sm" type="button" style="margin-top:9px; margin-bottom:12px;">Lưu API Thời tiết</button>
+            <div id="settings-saved-locs"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title" style="color:var(--danger); text-align:center; margin-bottom:10px;">DỌN DẸP DỮ LIỆU</div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <button id="btn-clear-cg" class="btn-pill sm" style="background:var(--danger); box-shadow:none;" type="button">Xóa lịch sử Chia giờ</button>
+              <button id="btn-clear-excel" class="btn-pill sm" style="background:var(--danger); box-shadow:none;" type="button">Xóa dữ liệu Danh mục Excel</button>
+              <button id="btn-clear-wcache" class="btn-pill soft sm" type="button">Xóa bộ nhớ đệm Thời tiết</button>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+    <!-- ==================== RAISED FLOATING MASTER BOTTOM DOCK ==================== -->
+    <div class="bottom-dock-wrap">
+      <nav class="master-nav-capsule" aria-label="Điều hướng chính">
+        <button id="nav-tab-home" class="home-dock-btn active" data-tab="tab-home" type="button">
+          <span class="dock-ico">🏠</span>
+          <span>Home</span>
+        </button>
+        <div class="dock-divider"></div>
+        <div id="main-tab-container" class="dock-scroll-tabs"></div>
+      </nav>
+    </div>
+
+  </div>
+
+  <!-- ==================== FINANCE DETAIL & MULTI-EXPORT MODAL ==================== -->
+  <div id="fin-bottom-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="fin-modal-title" class="modal-title">Chi tiết</h3>
+        <button type="button" class="modal-close" data-close-modal="fin-bottom-modal">&times;</button>
+      </div>
+      <div id="fin-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- ==================== FINANCE SETTINGS MODAL ==================== -->
+  <div id="fin-settings-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 class="modal-title">⚙️ Cài đặt API Tài chính</h3>
+        <button type="button" class="modal-close" data-close-modal="fin-settings-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <label class="field-label" for="gas-url-modal" style="margin-top:0;">Link Google Script Tài chính:</label>
+        <input type="text" id="gas-url-modal" class="ios-input left-text" placeholder="https://script.google.com/.../exec" />
+        <label class="field-label" for="inp-budget">Ngân sách Dự chi / Tháng (K):</label>
+        <input type="number" id="inp-budget" class="ios-input left-text" placeholder="VD: 15000" />
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-pill soft sm" data-close-modal="fin-settings-modal">Đóng</button>
+        <button id="btn-save-fin-settings" type="button" class="btn-pill blue sm">Lưu &amp; Tải lại</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== FINANCE SMART 4-TAB INPUT MODAL ==================== -->
+  <div id="input-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 class="modal-title">Nhập Giao Dịch</h3>
+        <button type="button" class="modal-close" data-close-modal="input-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="fin-input-seg" class="seg-capsule seg-4 pos-0">
+          <div class="seg-glider"></div>
+          <button type="button" class="seg-tab-btn active" data-fin-tab="cn">Cá Nhân</button>
+          <button type="button" class="seg-tab-btn" data-fin-tab="cc">Chi Chung</button>
+          <button type="button" class="seg-tab-btn" data-fin-tab="cv">Cho Vay</button>
+          <button type="button" class="seg-tab-btn" data-fin-tab="tn">Trả Nợ</button>
+        </div>
+
+        <!-- VIEW 1: CÁ NHÂN -->
+        <div id="inp-view-cn">
+          <label class="field-label" for="inp-cn-content" style="margin-top:0;">Nội dung:</label>
+          <input type="text" id="inp-cn-content" class="ios-input left-text" placeholder="VD: Ăn sáng, Đổ xăng..." />
+          <div class="tag-container" id="tags-cn-content"></div>
+          <label class="field-label" for="inp-cn-amount">Số tiền (K):</label>
+          <input type="number" id="inp-cn-amount" class="ios-input left-text" placeholder="Nhập số tiền..." inputmode="numeric" />
+        </div>
+
+        <!-- VIEW 2: CHI CHUNG -->
+        <div id="inp-view-cc" class="hidden">
+          <label class="field-label" for="inp-cc-content" style="margin-top:0;">Nội dung / Tên bữa tiệc:</label>
+          <input type="text" id="inp-cc-content" class="ios-input left-text" placeholder="VD: Nhậu, Tiền điện..." />
+          <div class="tag-container" id="tags-cc-content"></div>
+
+          <label class="field-label" for="inp-cc-total">Tổng Bill (K):</label>
+          <input type="number" id="inp-cc-total" class="ios-input left-text" placeholder="VD: 300" inputmode="numeric" />
+
+          <label class="field-label" for="inp-cc-participants">Người tham gia (bao gồm cả bạn):</label>
+          <input type="text" id="inp-cc-participants" class="ios-input left-text" placeholder="Cách nhau bằng dấu phẩy..." />
+          <div class="tag-container" id="tags-cc-participants"></div>
+
+          <label class="field-label" for="inp-cc-payer">Người trả tiền:</label>
+          <select id="inp-cc-payer" class="ios-select dropdown"><option value="Tôi">Tôi (Bạn đã trả)</option></select>
+
+          <div id="cc-payer-amount-box" class="hidden" style="margin-top:10px; padding:11px; background:var(--bg-input); border-radius:13px; border:1px dashed var(--primary);">
+            <label class="field-label" for="inp-cc-payer-amount" style="margin-top:0; color:var(--primary);">Số tiền người này đã chi (K):</label>
+            <input type="number" id="inp-cc-payer-amount" class="ios-input left-text" placeholder="VD: 50" inputmode="numeric" />
+            <label class="field-label" for="inp-cc-payer-note" style="color:var(--primary);">Lý do chi riêng:</label>
+            <input type="text" id="inp-cc-payer-note" class="ios-input left-text" placeholder="VD: Mua bia, trả phòng..." />
+          </div>
+        </div>
+
+        <!-- VIEW 3: CHO VAY -->
+        <div id="inp-view-cv" class="hidden">
+          <label class="field-label" for="inp-cv-person" style="margin-top:0;">Người vay:</label>
+          <input type="text" id="inp-cv-person" class="ios-input left-text" placeholder="Nhập tên người vay..." />
+          <div class="tag-container" id="tags-cv-person"></div>
+          <label class="field-label" for="inp-cv-reason">Lý do / Nội dung (Tùy chọn):</label>
+          <input type="text" id="inp-cv-reason" class="ios-input left-text" placeholder="VD: Mượn đóng tiền..." />
+          <label class="field-label" for="inp-cv-amount">Số tiền (K):</label>
+          <input type="number" id="inp-cv-amount" class="ios-input left-text" placeholder="VD: 500" inputmode="numeric" />
+        </div>
+
+        <!-- VIEW 4: TRẢ NỢ -->
+        <div id="inp-view-tn" class="hidden">
+          <label class="field-label" style="margin-top:0;">Ai đang trả nợ cho bạn?</label>
+          <div class="tag-container" id="tags-tn-person"></div>
+          <div id="tn-debt-container" class="hidden" style="margin-top:10px; background:var(--bg-input); padding:12px; border-radius:14px; border:1px solid var(--border);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; border-bottom:1px solid var(--border); padding-bottom:8px;">
+              <span id="tn-selected-name" style="font-weight:900; color:var(--primary);">Người nợ</span>
+              <label style="display:flex; align-items:center; gap:6px; margin:0; font-size:12.5px; color:var(--primary); font-weight:800; cursor:pointer;">
+                <input type="checkbox" id="chk-tn-all" style="accent-color:var(--primary);" /> Chọn hết
+              </label>
+            </div>
+            <div id="tn-debt-items-list" style="max-height:200px; overflow-y:auto;"></div>
+            <label class="field-label" for="inp-tn-amount" style="color:var(--success);">Tổng tiền thanh toán (K):</label>
+            <input type="number" id="inp-tn-amount" class="ios-input left-text" readonly style="color:var(--success); font-weight:900;" value="0" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-submit-tx" class="btn-pill sm" type="button">LƯU GIAO DỊCH</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== HIDDEN INVOICE TEMPLATE FOR PNG EXPORT ==================== -->
+  <div id="invoice-template" style="width:420px; padding:28px; background:#ffffff; color:#0f172a; position:fixed; top:0; left:-9999px; pointer-events:none; font-family:-apple-system,Roboto,sans-serif; box-sizing:border-box;">
+    <h2 style="text-align:center; margin:0 0 4px; color:#007AFF; font-size:23px; text-transform:uppercase;">Phiếu Công Nợ</h2>
+    <p style="text-align:center; margin:0 0 16px; font-size:13px; color:#64748b;" id="inv-date"></p>
+    <div style="border-bottom:2px dashed #cbd5e1; margin-bottom:13px;"></div>
+    <p style="font-size:16px; margin:0 0 13px;"><strong>Khách hàng:</strong> <span id="inv-name" style="font-size:18px; font-weight:900; color:#DC2626;"></span></p>
+    <div style="border-bottom:2px dashed #cbd5e1; margin-bottom:13px;"></div>
+    <div id="inv-items"></div>
+    <div style="border-bottom:2px dashed #cbd5e1; margin:14px 0;"></div>
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-size:17px; font-weight:800;">TỔNG CỘNG:</span>
+      <span id="inv-total" style="font-size:24px; font-weight:900; color:#DC2626;"></span>
+    </div>
+    <p style="text-align:center; font-size:12px; color:#94a3b8; margin-top:32px; font-style:italic;">Hệ thống Quản Lý Tài</p>
+  </div>
+
+
+  <!-- ==================== QR & DEVICE MANAGER MODAL (MỞ TỪ TRONG CÀI ĐẶT) ==================== -->
+  <div id="modal-qr-manager" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 class="modal-title">📱 Xuất QR &amp; Quản lý Thiết bị</h3>
+        <button type="button" class="modal-close" data-close-modal="modal-qr-manager">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="qr-mgr-seg" class="seg-capsule seg-3">
+            <div class="seg-glider"></div>
+            <button type="button" class="seg-tab-btn active" data-qm-tab="onetime">⚡ QR 1 lần</button>
+            <button type="button" class="seg-tab-btn" data-qm-tab="multi">♾️ Nhiều lần</button>
+            <button type="button" class="seg-tab-btn" data-qm-tab="devices">📱 Thiết bị</button>
+          </div>
+
+          <!-- SUB-PANEL 1: 1-TIME QR + 1-TIME CODE (ONLINE 4G/WIFI + LAN FALLBACK) -->
+          <div id="qm-panel-onetime" class="card">
+            <div id="ot-status-banner" class="status-banner live">🟢 Đang tạo QR 1 lần &amp; mã nhập lần đầu...</div>
+            <div id="ot-qr-stage" class="qr-stage">
+              <img id="ot-qr-img" alt="QR 1 lần Thông gió" />
+              <div id="ot-consumed-overlay" class="qr-consumed-overlay hidden">
+                <div style="font-size:32px; margin-bottom:4px;">✅</div>
+                <div id="ot-consumed-text">Đã cấp xong 1 máy<br />Mã QR &amp; mã nhập đã tự hủy</div>
+              </div>
+            </div>
+
+            <div id="ot-code-card" class="code-card">
+              <div class="code-label-row">
+                <span id="ot-code-title" class="code-label">🔑 Mã nhập lần đầu (dùng 1 lần)</span>
+                <button id="btn-copy-ot-code" class="adv-toggle-link" type="button" style="color:var(--primary); padding:0;">📋 Chép</button>
+              </div>
+              <div id="ot-activation-code" class="code-digits">------</div>
+              <div id="ot-code-timer" class="code-timer">Hiệu lực 30:00 · Chỉ kích hoạt được cho 1 máy</div>
+            </div>
+
+            <div id="ot-no-net-box" class="qr-steps-box hidden" style="text-align:center; padding:14px;">
+              <div style="font-size:30px; margin-bottom:6px;">📶</div>
+              <div style="font-weight:900; color:var(--text-main); margin-bottom:5px;">Chưa có kết nối phát QR 1 lần</div>
+              <div id="ot-no-net-msg" style="margin-bottom:10px;"></div>
+              <button id="btn-switch-multi-from-ot" class="btn-pill soft sm" type="button">Chuyển sang QR Nhiều lần</button>
+            </div>
+
+            <div id="ot-guide-box" class="qr-steps-box">
+              <strong>Quét QR tải thẳng bộ cài .apk ngay lập tức:</strong><br />
+              1. Quét mã QR trên để tải trực tiếp <strong>ThongGio-CaiDat.apk</strong> về máy.<br />
+              2. Cài xong mở app và nhập <strong>mã 6 số lần đầu bên trên</strong> (chỉ kích hoạt được 1 máy duy nhất rồi tự hủy).
+            </div>
+
+            <div style="display:flex; gap:8px; margin-bottom:8px;">
+              <button id="btn-new-onetime-qr" class="btn-pill blue sm" type="button" style="flex:1.25;">🔄 Tạo QR &amp; Mã mới</button>
+              <button id="btn-copy-ot-invite" class="btn-pill soft sm" type="button" style="flex:0.85;">📋 Link + Mã</button>
+            </div>
+
+            <div style="text-align:center;">
+              <button id="btn-toggle-ot-mode" class="adv-toggle-link" type="button" style="color:var(--primary);">
+                📡 Hoặc phát cục bộ không cần Internet (Wi-Fi/Hotspot)
+              </button>
+            </div>
+          </div>
+
+          <!-- SUB-PANEL 2: MULTI-USE QR (PERMANENT CODE, NO APK DELETE NEEDED) -->
+          <div id="qm-panel-multi" class="card hidden">
+            <div class="qr-stage">
+              <img id="multi-qr-img" alt="QR Nhiều lần Thông gió" />
+            </div>
+
+            <div id="multi-code-card" class="code-card">
+              <div class="code-label-row">
+                <span id="multi-code-title" class="code-label">🔑 Mã kích hoạt nhiều lần</span>
+                <button id="btn-toggle-code-mask" class="adv-toggle-link" type="button" style="color:var(--primary); padding:0;">🙈 Ẩn</button>
+              </div>
+              <div id="multi-activation-code" class="code-digits">------</div>
+              <div id="multi-code-sub" class="code-timer">Quét QR tải thẳng .apk · Dùng chung nhiều máy</div>
+            </div>
+
+            <div style="display:flex; gap:8px; margin-bottom:10px;">
+              <button id="btn-save-multi-qr" class="btn-pill soft sm" type="button" style="flex:1;">Lưu ảnh QR</button>
+              <button id="btn-copy-multi-info" class="btn-pill blue sm" type="button" style="flex:1;">📋 Chép link + mã</button>
+            </div>
+
+            <div style="text-align:center;">
+              <button id="btn-toggle-qr-adv" class="adv-toggle-link" type="button">⚙️ Tùy chỉnh link tải APK ▾</button>
+            </div>
+            <div id="qr-adv-panel" class="hidden" style="margin-top:8px;">
+              <label class="field-label" for="inp-custom-qr-url">Link tải APK (để trống dùng GitHub Release mặc định):</label>
+              <input id="inp-custom-qr-url" class="ios-input left-text" type="text" placeholder="https://github.com/.../releases/latest/download/ThongGio-CaiDat.apk" />
+              <button id="btn-save-qr-url" class="btn-pill blue sm" type="button" style="margin-top:8px;">Lưu link tải</button>
+            </div>
+          </div>
+
+          <!-- SUB-PANEL 3: DEVICE MANAGER (GOOGLE SHEET APPS SCRIPT — OPTION A) -->
+          <div id="qm-panel-devices" class="hidden">
+            <div class="card">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <div class="card-title" style="color:var(--primary); min-width:0; overflow:hidden; text-overflow:ellipsis;">THIẾT BỊ KHÁCH</div>
+                <div style="display:flex; gap:6px;">
+                  <button id="btn-refresh-devices" class="hdr-btn" type="button">🔄 Tải lại</button>
+                  <button id="btn-toggle-dev-cfg" class="hdr-btn icon-only" type="button" title="Cấu hình API Thiết bị">⚙</button>
+                </div>
+              </div>
+
+              <div id="dev-cfg-drawer" class="mo-ta-box hidden" style="border-left-color:var(--primary); margin-top:0; margin-bottom:12px;">
+                <label class="field-label" for="inp-dev-api-url" style="margin-top:0;">Link Apps Script Quản lý Thiết bị:</label>
+                <input id="inp-dev-api-url" class="ios-input left-text" type="text" placeholder="https://script.google.com/macros/s/.../exec" />
+                <label class="field-label" for="inp-dev-admin-token">Mã quản trị (ADMIN_TOKEN):</label>
+                <input id="inp-dev-admin-token" class="ios-input left-text" type="text" placeholder="Mặc định: TG97_ADMIN_2026" />
+                <button id="btn-save-dev-cfg" class="btn-pill blue sm" type="button" style="margin-top:9px;">Lưu &amp; Kết nối ngay</button>
+              </div>
+
+              <div class="dev-stats-grid">
+                <div class="dev-stat-box"><div id="dev-stat-total" class="dev-stat-num" style="color:var(--primary);">—</div><div class="dev-stat-lbl">Tổng máy</div></div>
+                <div class="dev-stat-box"><div id="dev-stat-active" class="dev-stat-num" style="color:var(--success);">—</div><div class="dev-stat-lbl">Đang dùng</div></div>
+                <div class="dev-stat-box"><div id="dev-stat-locked" class="dev-stat-num" style="color:var(--danger);">—</div><div class="dev-stat-lbl">Đã khóa</div></div>
+              </div>
+
+              <div id="dev-sync-hint" class="dev-sync-hint hidden">⏳ Đang đồng bộ danh sách...</div>
+              <div class="search-input-wrap" style="margin-bottom:8px;">
+                <input id="inp-dev-search" class="ios-input left-text" type="text" placeholder="Tìm nhanh theo tên máy hoặc model..." autocomplete="off" />
+                <button id="btn-dev-clear-search" class="search-clear-btn hidden" type="button" title="Xóa tìm kiếm">✕</button>
+              </div>
+              <div class="dev-filter-bar">
+                <button type="button" class="dev-filter-chip active" data-dev-filter="all">Tất cả</button>
+                <button type="button" class="dev-filter-chip" data-dev-filter="active">🟢 Đang dùng</button>
+                <button type="button" class="dev-filter-chip" data-dev-filter="locked">🔴 Đã khóa</button>
+              </div>
+              <div style="font-size:12px; color:var(--text-sub); margin-bottom:9px; text-align:center;">Chạm vào tên máy để xem chi tiết, đổi tên hoặc khóa từ xa.</div>
+              <div id="dev-list-box"></div>
+            </div>
+
+            <!-- Local LAN 1-Time QR Log -->
+            <div class="card">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <div class="card-title" style="color:var(--text-sub);">NHẬT KÝ PHÁT QR 1 LẦN (CỤC BỘ)</div>
+                <button id="btn-clear-lan-log" class="adv-toggle-link" type="button">Xóa</button>
+              </div>
+              <div id="lan-issue-log"></div>
+            </div>
+          </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ==================== DEVICE DETAIL SHEET (XEM CHI TIẾT, ĐỔI TÊN, KHÓA, GỘP TRÙNG) ==================== -->
+  <div id="modal-device-detail" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="dev-detail-title" class="modal-title">Chi tiết thiết bị</h3>
+        <button type="button" class="modal-close" data-close-modal="modal-device-detail">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="dev-detail-status-banner" class="status-banner live">🟢 Đang hoạt động</div>
+
+        <label class="field-label" for="inp-dev-detail-alias" style="margin-top:0;">Tên lưu ngắn gọn (tối đa 26 ký tự):</label>
+        <div class="dev-rename-row">
+          <input id="inp-dev-detail-alias" class="ios-input left-text" type="text" maxlength="26" placeholder="VD: Anh Tuấn, Kho 2..." autocomplete="off" />
+          <button id="btn-dev-detail-save-alias" class="btn-pill blue sm" type="button">💾 Lưu tên</button>
+        </div>
+
+        <div id="dev-detail-specs" class="dev-detail-grid"></div>
+
+        <div id="dev-lock-reason-wrap" class="mo-ta-box hidden" style="border-left-color:var(--danger); margin-top:0; margin-bottom:10px;">
+          <label class="field-label" for="inp-dev-lock-reason" style="margin-top:0; color:var(--danger);">Lý do khóa (tùy chọn):</label>
+          <input id="inp-dev-lock-reason" class="ios-input left-text" type="text" maxlength="100" value="Quản trị viên đã thu hồi quyền truy cập." />
+          <div style="display:flex; gap:8px; margin-top:8px;">
+            <button id="btn-dev-cancel-lock" class="btn-pill soft sm" type="button" style="flex:1;">Hủy</button>
+            <button id="btn-dev-confirm-lock" class="btn-pill sm" type="button" style="flex:1.2; background:var(--danger); box-shadow:none;">🔒 Xác nhận khóa</button>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px; margin-bottom:10px;">
+          <button id="btn-dev-detail-toggle-lock" class="btn-pill sm" type="button" style="flex:1.3; background:var(--danger); box-shadow:none;">🔒 Khóa từ xa</button>
+          <button id="btn-dev-detail-delete" class="btn-pill soft sm" type="button" style="flex:0.7; color:var(--danger); border-color:var(--danger-border);">🗑️ Xóa</button>
+        </div>
+
+        <div id="dev-merge-section" class="mo-ta-box hidden" style="border-left-color:var(--primary); margin-top:6px;">
+          <div style="font-size:12px; font-weight:900; color:var(--primary); margin-bottom:6px;">🔗 GỘP DÒNG TRÙNG (TỪ BẢN CŨ)</div>
+          <p style="font-size:12px; color:var(--text-sub); margin:0 0 8px; line-height:1.4;">
+            Từ bản v5.5 app tự chống trùng bằng chữ ký cố định + định danh phần cứng. Nếu bảng còn dòng trùng cũ, chọn để gộp vào máy này:
+          </p>
+          <select id="sel-dev-merge-target" class="ios-select dropdown" style="margin-bottom:8px;"></select>
+          <button id="btn-dev-detail-merge" class="btn-pill soft sm" type="button">🔗 Gộp vào máy này</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="snackbar-wrap" class="snackbar-wrap"></div>
+
+</body>
+</html>

@@ -1,0 +1,21 @@
+HƯỚNG DẪN BUILD & CẬP NHẬT TRỰC TIẾP BẰNG FILE APK (v5.7)
+================================================================
+
+1. ĐẨY MÃ NGUỒN & BUILD APK TỰ ĐỘNG TRÊN GITHUB ACTIONS:
+   - Giải nén gói dự án vào một thư mục riêng (VD: D:\QuanLyTaiV56).
+   - Chạy tệp DAY_LEN_GITHUB.bat và nhấn Enter để đẩy lên kho GitHub.
+   - Đợi khoảng 2-3 phút trên trang GitHub Actions hiện dấu tích xanh:
+     + Tải "1-QuanLyTai-v5.7-BAN-GOC" (trong mục Artifacts) cho máy gốc.
+     + Bản "ThongGio-CaiDat.apk" tự động phát hành lên GitHub Release v-latest (cho QR tải thẳng).
+
+2. CẬP NHẬT BẰNG FILE .APK KHÔNG CẦN GỠ APP CŨ (TỪ v5.5 TRỞ ĐI):
+   - Vì dự án dùng khóa ký cố định (app/keystore/quanlytai-fixed.jks), mọi bản mới từ v5.5 -> v5.7 -> v5.7... đều cài đè trực tiếp được:
+   - Mở ứng dụng Quản Lý Tài (tab Cài đặt) hoặc Thông gió (nút bánh răng Cài đặt).
+   - Bấm nút "Chọn file .apk cập nhật ngay" và chọn đúng file .apk vừa tải về máy.
+   - Lần đầu tiên Android sẽ hỏi bật công tắc "Cho phép từ nguồn này" -> gạt bật rồi bấm Quay lại.
+   - Hệ thống tự mở hộp thoại "Bạn có muốn cập nhật ứng dụng này không?" -> bấm "Cập nhật".
+   - Toàn bộ dữ liệu Chia giờ, Danh mục Excel, Cài đặt, kích hoạt và mã thiết bị được giữ nguyên 100%.
+
+3. LƯU Ý KHÓA KÝ KHI KHO GITHUB ĐỂ CÔNG KHAI (PUBLIC):
+   - Tệp app/keystore/quanlytai-fixed.jks được giữ nguyên để cài đè liền mạch từ v5.5.
+   - Nếu bạn muốn bảo mật khóa ký tuyệt đối, hãy chuyển kho GitHub sang chế độ Private (hoặc đổi mật khẩu qua GitHub Secrets KS_PASS / KS_ALIAS / KS_KEY_PASS).

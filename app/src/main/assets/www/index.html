@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#EEF2F8" />
+  <title>Thông gió</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="./app.js" defer></script>
+</head>
+<body>
+
+  <!-- ==================== REMOTE REVOCATION LOCK SCREEN ==================== -->
+  <div id="remote-lock-screen" class="hidden">
+    <div class="lock-box">
+      <div class="lock-icon">⛔</div>
+      <h2 class="lock-title" style="color:var(--danger);">QUYỀN TRUY CẬP ĐÃ BỊ KHÓA</h2>
+      <p id="remote-lock-reason" class="lock-desc">
+        Thiết bị này đã bị quản trị viên tạm khóa quyền sử dụng ứng dụng Thông gió.
+      </p>
+      <div style="font-size:12px; color:var(--text-muted); margin-bottom:14px;" class="mono">
+        Mã máy: <strong id="remote-lock-devid">---</strong>
+      </div>
+      <button id="btn-recheck-remote" class="btn-pill blue sm" type="button">🔄 Kiểm tra lại quyền</button>
+    </div>
+  </div>
+
+  <!-- ==================== GUEST CODED LOCK SCREEN (1 CODE ONLY, ZERO PASSWORD) ==================== -->
+  <div id="guest-lock-screen" class="hidden">
+    <div class="lock-box">
+      <div class="lock-icon">🔑</div>
+      <h2 class="lock-title">KÍCH HOẠT THÔNG GIÓ</h2>
+      <p class="lock-desc">
+        Nhập <strong>mã kích hoạt</strong> (mã 1 lần hoặc mã nhiều lần) từ máy gốc để mở khóa ứng dụng cho điện thoại này.
+      </p>
+      <input id="guest-code-input" class="pin-input" type="text" inputmode="numeric" maxlength="12" placeholder="Nhập mã..." autocomplete="off" />
+      <div id="guest-lock-error" class="lock-err"></div>
+      <button id="btn-verify-guest" class="btn-pill blue sm" type="button">XÁC NHẬN MỞ KHÓA</button>
+    </div>
+  </div>
+
+  <!-- ==================== FLEX VIEWPORT APP SHELL ==================== -->
+  <div id="app-shell">
+
+    <header class="top-header">
+      <div class="top-header-inner">
+        <div class="hdr-left">
+          <span class="hdr-title">Thông <span>gió</span></span>
+        </div>
+        <div class="hdr-actions">
+          <button id="btn-open-settings" class="hdr-btn icon-only" type="button" title="Cài đặt">⚙</button>
+          <button id="btn-toggle-theme" class="hdr-btn icon-only" type="button" title="Giao diện Sáng / Tối">☾</button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-scroll" class="main-scroll">
+      <div class="main-inner">
+
+        <!-- ==================== TAB 1: THÔNG GIÓ ==================== -->
+        <section id="tab-thong-gio" class="tab-content active">
+          <div class="vent-top-strip">
+            <button id="btn-vent-loc-link" class="loc-quick-link" type="button">
+              📍 <strong id="vent-loc-name">Vân Nham</strong>
+            </button>
+            <button id="btn-pull-outside" class="pull-top-chip" type="button" title="Lấy nhiệt độ & độ ẩm ngoài trời hiện tại">
+              🌤️ Lấy ngoài nhà
+            </button>
+          </div>
+
+          <div class="grid-2">
+            <div class="card indoor-card">
+              <div class="card-head-centered">
+                <span class="card-dot indoor"></span>
+                <div class="card-title indoor">TRONG NHÀ</div>
+              </div>
+              <label class="field-label" for="nt">Nhiệt độ (°C)</label>
+              <input id="nt" class="ios-input" type="text" inputmode="decimal" enterkeyhint="next" value="22" />
+              <label class="field-label" for="dt">Độ ẩm (%)</label>
+              <input id="dt" class="ios-input" type="text" inputmode="decimal" enterkeyhint="next" value="73" />
+            </div>
+
+            <div class="card outdoor-card">
+              <div class="card-head-centered">
+                <span class="card-dot outdoor"></span>
+                <div class="card-title outdoor">NGOÀI NHÀ</div>
+              </div>
+              <label class="field-label" for="nn">Nhiệt độ (°C)</label>
+              <input id="nn" class="ios-input" type="text" inputmode="decimal" enterkeyhint="next" value="28" />
+              <label class="field-label" for="dn">Độ ẩm (%)</label>
+              <input id="dn" class="ios-input" type="text" inputmode="decimal" enterkeyhint="done" value="75" />
+            </div>
+          </div>
+
+          <button id="btnTinh" class="btn-pill" type="button" style="margin-bottom:12px;">
+            TÍNH TOÁN
+          </button>
+
+          <div id="ketqua" class="card hidden">
+            <div class="result-head-row">
+              <div class="result-title">KẾT QUẢ THÔNG GIÓ</div>
+              <span id="vent-stale-pill" class="stale-pill hidden">Số đã đổi · bấm Tính toán</span>
+            </div>
+            <div class="result-grid">
+              <div class="result-box" id="res-box-in">
+                <div class="result-box-head indoor">Trong nhà</div>
+                <p>Độ ẩm tuyệt đối (g/m³)</p>
+                <div id="daTrong" class="value">--</div>
+                <p>Điểm sương (°C)</p>
+                <div id="ndTrong" class="value">--</div>
+              </div>
+              <div class="result-box" id="res-box-out">
+                <div class="result-box-head outdoor">Ngoài nhà</div>
+                <p>Độ ẩm tuyệt đối (g/m³)</p>
+                <div id="daNgoai" class="value">--</div>
+                <p>Điểm sương (°C)</p>
+                <div id="ndNgoai" class="value">--</div>
+              </div>
+            </div>
+
+            <div id="final" class="final"></div>
+            <div id="vent-rule-chips" class="rule-chips"></div>
+            <div id="vent-delta-line" class="delta-line"></div>
+
+            <div id="vent-best-hours-bar" class="best-hours-bar hidden">
+              <span id="vent-best-hours-text"></span>
+              <span id="vent-best-hours-arrow">▾</span>
+            </div>
+            <div id="vent-24h-inline" class="hour-strip-wrap hidden" style="margin-top:8px; padding-top:8px;">
+              <div id="vent-24h-strip" class="hour-strip"></div>
+            </div>
+
+            <div id="vent-clamp-warn" class="clamp-warn hidden"></div>
+            <button id="btn-copy-vent-result" class="btn-pill soft sm" type="button" style="margin-top:10px;">📋 Chép kết quả thông gió</button>
+          </div>
+
+          <div class="history-bar">
+            <button id="btn-toggle-history" class="history-toggle-btn" type="button">🕒 Lịch sử (<span id="hist-count">0</span>)</button>
+            <button id="btn-clear-history" class="adv-toggle-link hidden" type="button">Xóa lịch sử</button>
+          </div>
+          <div id="history-card" class="card hidden" style="padding:6px 13px;"></div>
+        </section>
+
+        <!-- ==================== TAB 2: TRA CỨU THỜI TIẾT ==================== -->
+        <section id="tab-thoi-tiet" class="tab-content">
+          <div class="card">
+            <div class="card-title-lg">TRA CỨU THỜI TIẾT</div>
+
+            <label class="field-label" for="weather-location-search" style="margin-top:0;">Chọn vị trí:</label>
+            <div style="position:relative;" id="loc-search-box">
+              <input type="text" id="weather-location-search" class="ios-input left-text" placeholder="Nhập tên Xã, Tỉnh... (VD: Vân Nham)" autocomplete="off" />
+              <div id="location-suggestions" class="loc-suggestions hidden"></div>
+            </div>
+
+            <div class="gps-row">
+              <button id="btn-gps-loc" class="gps-link-btn" type="button">📍 Dùng vị trí hiện tại</button>
+              <div id="location-status" class="loc-status-txt">Mặc định: Vân Nham</div>
+            </div>
+
+            <div id="saved-loc-row" class="saved-loc-row hidden">
+              <div id="saved-locs-strip" class="h-strip"></div>
+              <button id="btn-save-loc" class="mini-save-btn hidden" type="button">＋ Lưu</button>
+            </div>
+
+            <label class="field-label" for="weather-source" style="margin-top:10px;">Nguồn dữ liệu:</label>
+            <select id="weather-source" class="ios-select dropdown">
+              <option value="weatherapi" selected>WeatherAPI (Độ chính xác cao)</option>
+              <option value="visualcrossing">Visual Crossing (Chuyên sâu / Lịch sử)</option>
+              <option value="openmeteo">Open-Meteo (Miễn phí / Dự phòng)</option>
+            </select>
+
+            <div class="grid-2" style="margin-top:4px;">
+              <div>
+                <label class="field-label" for="weather-date">Ngày:</label>
+                <select id="weather-date" class="ios-select dropdown"></select>
+              </div>
+              <div>
+                <label class="field-label" for="weather-hour">Giờ:</label>
+                <select id="weather-hour" class="ios-select dropdown"></select>
+              </div>
+            </div>
+
+            <button id="btn-fetch-weather" class="btn-pill blue" type="button" style="margin-top:13px;">
+              LẤY DỮ LIỆU NGAY
+            </button>
+
+            <div id="weather-loading" class="loading-text hidden">Đang kết nối dữ liệu thời tiết...</div>
+          </div>
+
+          <div id="weather-result" class="weather-res-card hidden">
+            <div class="weather-res-meta">
+              <span id="w-res-loc-time">Vân Nham</span>
+              <span id="w-res-source" style="color:var(--primary);">WeatherAPI</span>
+            </div>
+            <div class="weather-pair">
+              <div class="w-col">
+                <div class="w-label">NHIỆT ĐỘ</div>
+                <div id="res-temp" class="w-val temp">--°C</div>
+              </div>
+              <div class="w-divider"></div>
+              <div class="w-col">
+                <div class="w-label">ĐỘ ẨM</div>
+                <div id="res-hum" class="w-val hum">--%</div>
+              </div>
+            </div>
+
+            <div class="weather-derived-row">
+              <span>ĐATĐ: <strong id="w-der-da">--</strong> g/m³</span>
+              <span>Điểm sương: <strong id="w-der-dew">--°C</strong></span>
+            </div>
+
+            <button id="btn-push-to-vent" class="btn-pill soft sm" type="button" style="margin-top:11px;">
+              💨 Đưa sang Thông gió &amp; Tính ngay
+            </button>
+
+            <div id="w-24h-wrap" class="hour-strip-wrap hidden">
+              <div style="font-size:12px; font-weight:700; color:var(--text-sub); text-align:left; margin-bottom:5px;">
+                24 giờ trong ngày (chấm xanh ● = đạt ĐK thông gió theo trong nhà):
+              </div>
+              <div id="w-24h-strip" class="hour-strip"></div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+    <div class="bottom-dock-wrap">
+      <nav id="bottom-nav-capsule" class="bottom-nav-capsule" aria-label="Điều hướng chính">
+        <div class="nav-glider"></div>
+        <button id="nav-thong-gio" class="nav-btn active" data-tab="tab-thong-gio" type="button">
+          <span class="nav-icon">💨</span>
+          <span>Thông gió</span>
+        </button>
+        <button id="nav-thoi-tiet" class="nav-btn" data-tab="tab-thoi-tiet" type="button">
+          <span class="nav-icon">🌤️</span>
+          <span>Thời tiết</span>
+        </button>
+      </nav>
+    </div>
+
+  </div>
+
+  <!-- ==================== SETTINGS SHEET (NO QR, NO ADMIN) ==================== -->
+  <div id="modal-settings" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 class="modal-title">Cài đặt Thông gió</h3>
+        <button type="button" class="modal-close" data-close-modal="modal-settings">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="background:var(--bg-input); border-radius:12px; padding:9px 12px; font-size:12.5px; color:var(--text-sub); margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <span>Phiên bản &amp; Mã máy:</span>
+          <strong class="mono" style="color:var(--text-main);"><span id="client-ver-lbl">v5.7.0</span> · <span id="client-dev-id-lbl">---</span></strong>
+        </div>
+
+        <div class="update-apk-box">
+          <div class="update-apk-head">
+            <span>🔄 Cập nhật bằng file .apk</span>
+            <span id="client-build-badge" class="mono" style="font-size:12px;">Build 14</span>
+          </div>
+          <p class="update-apk-desc">
+            Chọn file <strong>ThongGio-CaiDat.apk</strong> bản mới hơn trên máy để cập nhật đè trực tiếp — <strong>không cần gỡ app, giữ nguyên kích hoạt &amp; vị trí đã lưu</strong>.
+          </p>
+          <button id="btn-pick-apk-update" class="btn-pill blue sm" type="button">📦 Chọn file .apk cập nhật ngay</button>
+          <div id="apk-update-status" class="update-apk-status hidden"></div>
+        </div>
+
+        <label class="field-label" for="set-wapi-key" style="margin-top:0;">WeatherAPI Key (để trống dùng mặc định):</label>
+        <input id="set-wapi-key" class="ios-input left-text" type="text" placeholder="Key WeatherAPI cá nhân..." />
+
+        <label class="field-label" for="set-vc-key">Visual Crossing Key (để trống dùng mặc định):</label>
+        <input id="set-vc-key" class="ios-input left-text" type="text" placeholder="Key Visual Crossing cá nhân..." />
+
+        <label class="field-label" style="margin-top:14px;">Địa điểm đã lưu:</label>
+        <div id="settings-saved-locs"></div>
+
+        <div style="margin-top:14px;">
+          <button id="btn-clear-weather-cache" class="btn-pill soft sm" type="button">Xóa bộ nhớ đệm thời tiết</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-pill soft sm" data-close-modal="modal-settings">Đóng</button>
+        <button id="btn-save-settings" type="button" class="btn-pill blue sm">Lưu cài đặt</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="snackbar-wrap" class="snackbar-wrap"></div>
+
+</body>
+</html>

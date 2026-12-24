@@ -1,0 +1,97 @@
+name: Build QuanLyTai v5.7 (Master Full + Client ThongGio QR)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Step 1 - Download Offline Vendor JS Libraries into Master Assets Only
+        run: |
+          mkdir -p app/src/master/assets/www/vendor
+          curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js -o app/src/master/assets/www/vendor/xlsx.full.min.js
+          curl -fsSL https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js -o app/src/master/assets/www/vendor/chart.umd.min.js
+          curl -fsSL https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js -o app/src/master/assets/www/vendor/chartjs-plugin-datalabels.min.js
+          curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js -o app/src/master/assets/www/vendor/html2canvas.min.js
+          ls -lh app/src/master/assets/www/vendor
+
+      - name: Step 2 - Build Client APK (Thong gio - Activation Required)
+        run: |
+          gradle assembleGuestCodedDebug \
+            -PGITHUB_REPO="${{ github.repository }}" \
+            -PROLLING_SALT="${{ secrets.APP_SECRET }}" \
+            -PMULTI_CODE="${{ secrets.MULTI_CODE }}" \
+            -PDEVICE_API_URL="${{ secrets.DEVICE_API_URL }}" \
+            --no-daemon --stacktrace
+
+      - name: Step 3 - Embed Client APK inside Master APK for Offline LAN Fallback
+        run: |
+          mkdir -p app/src/master/assets/payload
+          cp app/build/outputs/apk/guestCoded/debug/app-guestCoded-debug.apk app/src/master/assets/payload/guest_direct.apk
+          ls -lh app/src/master/assets/payload/guest_direct.apk
+
+      - name: Step 4 - Build Master APK (Quan Ly Tai Full Suite)
+        run: |
+          gradle assembleMasterDebug \
+            -PGITHUB_REPO="${{ github.repository }}" \
+            -PROLLING_SALT="${{ secrets.APP_SECRET }}" \
+            -PMULTI_CODE="${{ secrets.MULTI_CODE }}" \
+            -PDEVICE_API_URL="${{ secrets.DEVICE_API_URL }}" \
+            -PDEVICE_ADMIN_TOKEN="${{ secrets.DEVICE_ADMIN_TOKEN }}" \
+            --no-daemon --stacktrace
+
+      - name: Package APKs
+        run: |
+          mkdir -p release-out/master release-out/guest
+          cp app/build/outputs/apk/master/debug/app-master-debug.apk release-out/master/QuanLyTai-v5.7-BAN-GOC.apk
+          cp app/build/outputs/apk/guestCoded/debug/app-guestCoded-debug.apk release-out/guest/ThongGio-CaiDat.apk
+          ls -lh release-out/master release-out/guest
+
+      - name: Upload Master APK (Quan Ly Tai - Private Actions Artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: 1-QuanLyTai-v5.7-BAN-GOC
+          path: release-out/master/QuanLyTai-v5.7-BAN-GOC.apk
+          retention-days: 90
+
+      - name: Upload Client APK (Thong gio - Backup Artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: 2-ThongGio-v5.7-BanKhach
+          path: release-out/guest/ThongGio-CaiDat.apk
+          retention-days: 90
+
+      - name: Publish Client APK (Thong gio) to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v-latest >/dev/null 2>&1; then
+            gh release upload v-latest release-out/guest/ThongGio-CaiDat.apk --clobber
+          else
+            gh release create v-latest release-out/guest/ThongGio-CaiDat.apk \
+              --target "${{ github.ref_name }}" \
+              --title "Thông gió v5.7 (Bản Cài Qua QR)" \
+              --notes "Bản cài đặt Android độc lập (tên app: Thông gió) hỗ trợ QR 1 lần và QR nhiều lần." \
+              --latest
+          fi
